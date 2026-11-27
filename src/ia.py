@@ -96,6 +96,8 @@ class TriagemIA:
     O parâmetro `cliente` permite trocar a IA real por uma falsa nos testes.
     """
 
+    origem = "ia"
+
     def __init__(self, cliente=None, modelo: str | None = None):
         self.cliente = cliente
         self.modelo = modelo or config.modelo_ia()

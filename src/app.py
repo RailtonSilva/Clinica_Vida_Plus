@@ -11,6 +11,8 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from src import config
+from src.classificador_regras import ClassificadorRegras
+from src.ia import TriagemIA
 from src.monitoramento import iniciar_sentry, registrar_erro
 from src.repositorio import ErroBanco, criar_repositorio
 from src.seguranca import criar_token_sessao, gerar_chave, ler_token_sessao
@@ -32,6 +34,7 @@ templates.env.globals.update(
         "ia_reprocessamento": "IA (reprocessado depois de uma falha)",
         "manual": "Profissional (triagem manual)",
         "regra_seguranca": "Regra de sinais de alarme (IA indisponível)",
+        "regras": "Classificador por regras (modo demonstração)",
     },
 )
 HORARIO_BRASILIA = timezone(timedelta(hours=-3))
@@ -80,6 +83,8 @@ def obter_servicos() -> Servicos:
             criar_repositorio(),
             _chave_ou_temporaria(config.chave_criptografia(), "CHAVE_CRIPTOGRAFIA"),
             _chave_ou_temporaria(config.chave_indice(), "CHAVE_INDICE"),
+            # Sem chave de IA: modo demonstração (classificador por regras, sem custo)
+            ia=TriagemIA() if config.ia_configurada() else ClassificadorRegras(),
         )
         if config.obter("ADMIN_EMAIL") and config.obter("ADMIN_SENHA"):
             estado.servicos.garantir_admin(

@@ -126,7 +126,7 @@ class Servicos:
 
         try:
             classificacao = aplicar_regra_seguranca(self.ia.classificar(mensagem), mensagem)
-            status, origem = STATUS_TRIADO, "ia"
+            status, origem = STATUS_TRIADO, getattr(self.ia, "origem", "ia")
             resposta = resposta_segura(classificacao)
         except IAIndisponivel as erro:
             # A IA parou: guardamos tudo para triagem manual.
