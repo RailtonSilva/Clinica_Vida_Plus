@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Administração{% endblock %}
+{% block conteudo %}
+<h1>Administração</h1>
+
+<section class="grade">
+  <div class="cartao">
+    <h2>Lotação do Pronto Atendimento</h2>
+    <p class="lotacao nivel-{{ lotacao.nivel }}"><strong>{{ lotacao.percentual }}%</strong> ({{ lotacao.ocupados }} de {{ lotacao.capacidade }} leitos) · {{ lotacao.nivel }}</p>
+    <form method="post" action="/admin/lotacao" class="formulario linha">
+      <label>Ocupados <input type="number" name="ocupados" min="0" value="{{ lotacao.ocupados }}"></label>
+      <label>Capacidade <input type="number" name="capacidade" min="1" value="{{ lotacao.capacidade }}"></label>
+      <button class="botao">Atualizar</button>
+    </form>
+    <p class="sutil pequeno">Com 90% ou mais, casos verdes e azuis são encaminhados para agendamento.</p>
+  </div>
+  <div class="cartao">
+    <h2>Casos sem triagem</h2>
+    <p><strong>{{ pendentes }}</strong> caso(s) aguardando triagem manual.</p>
+    <form method="post" action="/admin/reprocessar"><button class="botao secundario">Tentar classificar de novo com a IA</button></form>
+  </div>
+</section>
+
+<section class="cartao">
+  <h2>Usuários</h2>
+  <table class="tabela">
+    <thead><tr><th>Nome</th><th>E-mail</th><th>Papel</th><th>Departamento</th><th>Situação</th><th>Ações</th></tr></thead>
+    <tbody>
+    {% for u in usuarios %}
+      <tr>
+        <td>{{ u.nome }}</td><td>{{ u.email }}</td><td>{{ u.papel }}</td><td>{{ u.departamento or "—" }}</td>
+        <td>{% if not u.ativo %}revogado{% elif u.aprovado %}liberado{% else %}<strong>aguardando aprovação</strong>{% endif %}</td>
+        <td>
+          {% if u.id != usuario.id %}<div class="acoes-tabela">
+          <form method="post" action="/admin/usuarios/{{ u.id }}/aprovar" class="inline">
+            <select name="papel"><option value="profissional">Profissional</option><option value="admin">Admin</option></select>
+            <select name="departamento">{% for d in DEPARTAMENTOS %}<option {% if d == u.departamento %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+            <button class="botao pequeno">Liberar</button>
+          </form>
+          {% if u.ativo %}
+          <form method="post" action="/admin/usuarios/{{ u.id }}/revogar" class="inline"><button class="botao perigo pequeno">Revogar</button></form>
+          {% endif %}
+          </div>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Caso #{{ caso.id }}{% endblock %}
+{% block conteudo %}
+<a href="/painel" class="voltar">← Voltar para a fila</a>
+<section class="cartao">
+  <h1>Caso #{{ caso.id }}
+    {% if caso.prioridade %}<span class="selo {{ caso.prioridade }}">{{ PRIORIDADES[caso.prioridade][1] }}</span>{% else %}<span class="selo pendente">Sem triagem</span>{% endif %}
+  </h1>
+  <dl class="detalhes">
+    <dt>Paciente</dt><dd>{{ caso.nome }}</dd>
+    <dt>Contato</dt><dd>{{ caso.contato }}</dd>
+    <dt>Recebido em</dt><dd>{{ caso.criado_em|data_br }}</dd>
+    <dt>Departamento</dt><dd>{{ caso.departamento or "—" }}</dd>
+    <dt>Motivo</dt><dd>{{ caso.motivo or "—" }}</dd>
+    <dt>Triagem feita por</dt><dd>{{ ORIGENS.get(caso.origem_triagem, "Pendente") }}{% if caso.elevada_por_regra %} (prioridade elevada pela regra de sinais de alarme){% endif %}</dd>
+    <dt>Status</dt><dd>{{ caso.status|replace("_", " ") }}</dd>
+  </dl>
+  <h2>Mensagem do paciente</h2>
+  <blockquote class="mensagem">{{ caso.mensagem }}</blockquote>
+  <h2>Resposta enviada</h2>
+  <p class="sutil">{{ caso.resposta }}</p>
+</section>
+
+<section class="cartao">
+  <h2>{% if caso.status == "aguardando_triagem_manual" %}Triagem manual{% else %}Corrigir classificação{% endif %}</h2>
+  <form method="post" action="/painel/casos/{{ caso.id }}/triagem" class="formulario linha">
+    <label>Categoria
+      <select name="categoria">{% for c, d in categorias.items() %}<option value="{{ c }}" {% if c == caso.categoria %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+    </label>
+    <label>Prioridade
+      <select name="prioridade">{% for p, info in PRIORIDADES.items() %}<option value="{{ p }}" {% if p == caso.prioridade %}selected{% endif %}>{{ info[1] }}</option>{% endfor %}</select>
+    </label>
+    <label class="largo">Motivo <input name="motivo" value="{{ caso.motivo or '' }}" required minlength="3"></label>
+    <button class="botao">Salvar triagem</button>
+  </form>
+  {% if caso.status != "aguardando_triagem_manual" %}
+  <div class="acoes">
+    <form method="post" action="/painel/casos/{{ caso.id }}/status"><input type="hidden" name="status" value="em_atendimento"><button class="botao secundario">Iniciar atendimento</button></form>
+    <form method="post" action="/painel/casos/{{ caso.id }}/status"><input type="hidden" name="status" value="concluido"><button class="botao secundario">Concluir</button></form>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

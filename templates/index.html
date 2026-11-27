@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Solicitar consulta{% endblock %}
+{% block conteudo %}
+<section class="cartao estreito">
+  <h1>Solicitar atendimento</h1>
+  <p class="sutil">Conte o que está sentindo. Nossa triagem organiza a fila e a equipe entra em contato.</p>
+  {% if erro %}<p class="alerta erro">{{ erro }}</p>{% endif %}
+  <form method="post" action="/solicitar" class="formulario">
+    <label>Nome completo
+      <input name="nome" value="{{ nome or '' }}" required minlength="3" maxlength="100">
+    </label>
+    <label>Telefone ou e-mail para contato
+      <input name="contato" value="{{ contato or '' }}" required minlength="8" maxlength="120">
+    </label>
+    <label>O que você está sentindo?
+      <textarea name="mensagem" rows="5" required minlength="10" maxlength="2000">{{ mensagem or '' }}</textarea>
+    </label>
+    <p class="sutil pequeno">Seus dados são criptografados e só a equipe autorizada tem acesso.</p>
+    <button class="botao">Enviar solicitação</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block titulo %}Solicitação recebida{% endblock %}
+{% block conteudo %}
+<section class="cartao estreito">
+  <h1>Solicitação recebida</h1>
+  <p class="protocolo">Protocolo <strong>#{{ resultado.protocolo }}</strong></p>
+  <p class="alerta {% if 'SAMU' in resultado.resposta %}erro{% else %}info{% endif %}">{{ resultado.resposta }}</p>
+  <a class="botao secundario" href="/">Voltar</a>
+</section>
+{% endblock %}

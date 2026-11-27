@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Acesso negado{% endblock %}
+{% block conteudo %}
+<section class="cartao estreito">
+  <h1>Acesso negado</h1>
+  <p class="alerta erro">{{ mensagem }}</p>
+  <a class="botao secundario" href="/painel">Voltar ao painel</a>
+</section>
+{% endblock %}

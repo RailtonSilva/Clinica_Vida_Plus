@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block titulo %}Clínica Médica{% endblock %} · Clínica Médica & Agendamento</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/">Clínica <strong>Vida+</strong></a>
+    <nav>
+      {% if usuario %}
+        <a href="/painel">Fila</a>
+        {% if usuario.papel == "admin" %}<a href="/admin">Administração</a>{% endif %}
+        <span class="quem">{{ usuario.nome }}</span>
+        <form method="post" action="/logout" class="inline"><button class="link">Sair</button></form>
+      {% else %}
+        <a href="/login">Área da equipe</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main class="conteudo">
+    {% block conteudo %}{% endblock %}
+  </main>
+  <footer class="rodape">
+    Em caso de emergência, ligue <strong>192 (SAMU)</strong>. Este sistema organiza a fila de atendimento e não faz diagnóstico.
+  </footer>
+</body>
+</html>

@@ -1,16 +1,10 @@
 """
-TESTES DE INTEGRAÇÃO / API - Clínica Médica & Agendamento
-Usamos o TestClient para chamar a API como se fosse um navegador.
+TESTES DE INTEGRAÇÃO / API - Agendamentos
+Versão 2: as rotas agora exigem login (fixture cliente_profissional).
 """
 
-from fastapi.testclient import TestClient
+import pytest
 
-from src.app import app
-
-client = TestClient(app)
-
-
-# Pedido válido usado em vários testes
 AGENDAMENTO_VALIDO = {
     "paciente": "Maria Silva",
     "idade": 65,
@@ -20,27 +14,44 @@ AGENDAMENTO_VALIDO = {
 }
 
 
-def criar_agendamento(**alteracoes):
+@pytest.fixture
+def criar_agendamento(cliente_profissional):
     """Atalho: cria um agendamento (dá para trocar campos)."""
-    dados = {**AGENDAMENTO_VALIDO, **alteracoes}
-    return client.post("/agendamentos", json=dados)
-
+    def _criar(**alteracoes):
+        dados = {**AGENDAMENTO_VALIDO, **alteracoes}
+        return cliente_profissional.post("/agendamentos", json=dados)
+    return _criar
 
 
 # GET /health
 
-
-def test_health_retorna_ok():
-    resposta = client.get("/health")
+def test_health_retorna_ok(cliente):
+    resposta = cliente.get("/health")
 
     assert resposta.status_code == 200
     assert resposta.json() == {"status": "ok"}
 
 
+# Sem login
+
+@pytest.mark.parametrize(
+    "metodo, rota",
+    [
+        ("get", "/agendamentos"),
+        ("get", "/agendamentos/1"),
+        ("post", "/agendamentos"),
+        ("delete", "/agendamentos/1?horas_antecedencia=48"),
+    ],
+)
+def test_agendamentos_sem_login_retorna_401(cliente, metodo, rota):
+    kwargs = {"json": AGENDAMENTO_VALIDO} if metodo == "post" else {}
+    resposta = getattr(cliente, metodo)(rota, **kwargs)
+    assert resposta.status_code == 401
+
+
 # POST /agendamentos
 
-
-def test_criar_agendamento_idoso_sem_convenio():
+def test_criar_agendamento_idoso_sem_convenio(criar_agendamento):
     # Act
     resposta = criar_agendamento()
     dados = resposta.json()
@@ -53,7 +64,7 @@ def test_criar_agendamento_idoso_sem_convenio():
     assert dados["valor_final"] == 200.0   # idoso: 20% de desconto
 
 
-def test_criar_agendamento_crianca_com_convenio():
+def test_criar_agendamento_crianca_com_convenio(criar_agendamento):
     resposta = criar_agendamento(
         paciente="Pedro", idade=8, especialidade="pediatria", tem_convenio=True
     )
@@ -64,28 +75,33 @@ def test_criar_agendamento_crianca_com_convenio():
     assert dados["valor_final"] == 81.0    # criança: mais 10% de desconto
 
 
-def test_criar_agendamento_horario_fora_do_expediente():
+def test_nome_do_paciente_fica_criptografado_no_banco(criar_agendamento, servicos):
+    criar_agendamento()
+    assert "Maria" not in str(servicos.repo.obter("agendamentos", 1))
+
+
+def test_criar_agendamento_horario_fora_do_expediente(criar_agendamento):
     resposta = criar_agendamento(horario="19:00")
 
     assert resposta.status_code == 400
     assert "fora do funcionamento" in resposta.json()["detail"]
 
 
-def test_criar_agendamento_especialidade_invalida():
+def test_criar_agendamento_especialidade_invalida(criar_agendamento):
     resposta = criar_agendamento(especialidade="ortopedia")
 
     assert resposta.status_code == 400
     assert resposta.json()["detail"] == "Especialidade não atendida pela clínica"
 
 
-def test_criar_agendamento_nome_curto():
+def test_criar_agendamento_nome_curto(criar_agendamento):
     resposta = criar_agendamento(paciente="Jo")
 
     assert resposta.status_code == 400
     assert resposta.json()["detail"] == "Nome deve ter pelo menos 3 caracteres"
 
 
-def test_criar_agendamento_horario_ja_ocupado():
+def test_criar_agendamento_horario_ja_ocupado(criar_agendamento):
     # Arrange: o primeiro agendamento ocupa o horário
     criar_agendamento()
 
@@ -97,24 +113,27 @@ def test_criar_agendamento_horario_ja_ocupado():
     assert resposta.json()["detail"] == "Horário já ocupado"
 
 
+def test_criar_agendamento_com_tipo_errado_retorna_422(criar_agendamento):
+    resposta = criar_agendamento(idade="sessenta")
+    assert resposta.status_code == 422
+
 
 # GET /agendamentos
 
-
-def test_listar_sem_agendamentos_retorna_lista_vazia():
-    resposta = client.get("/agendamentos")
+def test_listar_sem_agendamentos_retorna_lista_vazia(cliente_profissional):
+    resposta = cliente_profissional.get("/agendamentos")
 
     assert resposta.status_code == 200
     assert resposta.json() == []
 
 
-def test_listar_mostra_agendamentos_criados():
+def test_listar_mostra_agendamentos_criados(cliente_profissional, criar_agendamento):
     # Arrange
     criar_agendamento()
     criar_agendamento(paciente="Pedro", idade=8, especialidade="pediatria")
 
     # Act
-    resposta = client.get("/agendamentos")
+    resposta = cliente_profissional.get("/agendamentos")
     lista = resposta.json()
 
     # Assert
@@ -124,21 +143,19 @@ def test_listar_mostra_agendamentos_criados():
     assert lista[1]["paciente"] == "Pedro"
 
 
-
 # GET /agendamentos/{id}
 
-
-def test_buscar_agendamento_existente():
+def test_buscar_agendamento_existente(cliente_profissional, criar_agendamento):
     criado = criar_agendamento().json()
 
-    resposta = client.get(f"/agendamentos/{criado['id']}")
+    resposta = cliente_profissional.get(f"/agendamentos/{criado['id']}")
 
     assert resposta.status_code == 200
     assert resposta.json() == criado
 
 
-def test_buscar_agendamento_inexistente_retorna_404():
-    resposta = client.get("/agendamentos/999")
+def test_buscar_agendamento_inexistente_retorna_404(cliente_profissional):
+    resposta = cliente_profissional.get("/agendamentos/999")
 
     assert resposta.status_code == 404
     assert resposta.json()["detail"] == "Agendamento não encontrado"
@@ -146,37 +163,42 @@ def test_buscar_agendamento_inexistente_retorna_404():
 
 # DELETE /agendamentos/{id}
 
-def test_cancelar_com_antecedencia_sem_multa():
+def test_cancelar_com_antecedencia_sem_multa(cliente_profissional, criar_agendamento):
     criado = criar_agendamento().json()
 
-    resposta = client.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=48")
+    resposta = cliente_profissional.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=48")
 
     assert resposta.status_code == 200
     assert resposta.json()["multa"] == 0.0
 
     # Depois de cancelar, o agendamento não existe mais
-    assert client.get(f"/agendamentos/{criado['id']}").status_code == 404
+    assert cliente_profissional.get(f"/agendamentos/{criado['id']}").status_code == 404
 
 
-def test_cancelar_em_cima_da_hora_cobra_multa():
+def test_cancelar_em_cima_da_hora_cobra_multa(cliente_profissional, criar_agendamento):
     criado = criar_agendamento().json()   # valor_final = 200
 
-    resposta = client.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=2")
+    resposta = cliente_profissional.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=2")
 
     assert resposta.status_code == 200
     assert resposta.json()["multa"] == 100.0   # 50% de 200
 
 
-def test_cancelar_agendamento_inexistente_retorna_404():
-    resposta = client.delete("/agendamentos/999?horas_antecedencia=48")
+def test_cancelar_agendamento_inexistente_retorna_404(cliente_profissional):
+    resposta = cliente_profissional.delete("/agendamentos/999?horas_antecedencia=48")
 
     assert resposta.status_code == 404
 
 
-def test_cancelar_com_antecedencia_negativa_retorna_400():
+def test_cancelar_com_antecedencia_negativa_retorna_400(cliente_profissional, criar_agendamento):
     criado = criar_agendamento().json()
 
-    resposta = client.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=-5")
+    resposta = cliente_profissional.delete(f"/agendamentos/{criado['id']}?horas_antecedencia=-5")
 
     assert resposta.status_code == 400
     assert resposta.json()["detail"] == "Antecedência não pode ser negativa"
+
+
+def test_cancelar_sem_informar_antecedencia_retorna_422(cliente_profissional, criar_agendamento):
+    criado = criar_agendamento().json()
+    assert cliente_profissional.delete(f"/agendamentos/{criado['id']}").status_code == 422

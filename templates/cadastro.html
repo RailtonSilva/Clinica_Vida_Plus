@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titulo %}Solicitar acesso{% endblock %}
+{% block conteudo %}
+<section class="cartao estreito">
+  <h1>Solicitar acesso</h1>
+  <p class="sutil">O acesso só é liberado depois da aprovação do administrador.</p>
+  {% if erro %}<p class="alerta erro">{{ erro }}</p>{% endif %}
+  <form method="post" action="/cadastro" class="formulario">
+    <label>Nome completo <input name="nome" value="{{ nome or '' }}" required></label>
+    <label>E-mail profissional <input type="email" name="email" value="{{ email or '' }}" required></label>
+    <label>Senha <input type="password" name="senha" required minlength="10" autocomplete="new-password"></label>
+    <p class="sutil pequeno">Mínimo de 10 caracteres, com maiúscula, minúscula, número e símbolo.</p>
+    <label>Departamento
+      <select name="departamento" required>
+        {% for d in DEPARTAMENTOS %}<option>{{ d }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="botao">Enviar pedido</button>
+  </form>
+</section>
+{% endblock %}

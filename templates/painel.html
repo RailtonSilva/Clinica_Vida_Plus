@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block titulo %}Fila de atendimento{% endblock %}
+{% block conteudo %}
+<div class="cabecalho-pagina">
+  <h1>Fila {% if departamento %}· {{ departamento }}{% else %}· Todos os departamentos{% endif %}</h1>
+  <div class="lotacao nivel-{{ lotacao.nivel }}">
+    Pronto Atendimento: <strong>{{ lotacao.percentual }}%</strong> ocupado ({{ lotacao.nivel }})
+  </div>
+</div>
+
+{% if usuario.papel == "admin" %}
+<form method="get" action="/painel" class="filtro">
+  <select name="departamento">
+    <option value="">Todos</option>
+    {% for d in DEPARTAMENTOS %}<option {% if d == departamento %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select>
+  <button class="botao secundario">Filtrar</button>
+</form>
+{% endif %}
+
+{% if pendentes %}
+<p class="alerta aviso">{{ pendentes|length }} caso(s) aguardando triagem manual: a IA não conseguiu classificar. Abra e classifique.</p>
+{% endif %}
+
+<table class="tabela">
+  <thead>
+    <tr><th>#</th><th>Prioridade</th><th>Motivo</th><th>Departamento</th><th>Encaminhamento</th><th>Espera</th><th>Status</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for caso in fila %}
+    <tr>
+      <td>{{ caso.posicao }}</td>
+      <td>{% if caso.prioridade %}<span class="selo {{ caso.prioridade }}">{{ PRIORIDADES[caso.prioridade][1] }}</span>{% else %}<span class="selo pendente">Sem triagem</span>{% endif %}</td>
+      <td>{{ caso.motivo or "—" }}{% if caso.elevada_por_regra %} <span class="etiqueta">sinal de alarme</span>{% endif %}</td>
+      <td>{{ caso.departamento or "—" }}</td>
+      <td>{{ "Agendamento" if caso.encaminhamento == "agendamento_eletivo" else "Pronto Atendimento" }}</td>
+      <td>{% if caso.espera_estimada_min is not none %}<span class="{% if caso.acima_do_tempo_alvo %}atrasado{% endif %}">{{ caso.espera_estimada_min }} min</span>{% if caso.acima_do_tempo_alvo %}<br><span class="etiqueta">acima do tempo-alvo</span>{% endif %}{% else %}—{% endif %}</td>
+      <td>{{ caso.status|replace("_", " ") }}</td>
+      <td><a href="/painel/casos/{{ caso.id }}">Abrir</a></td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="vazio">Nenhum caso na fila.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
