@@ -1,0 +1,153 @@
+"""Testes da camada de dados: memória e Supabase (com servidor simulado)."""
+
+import json
+
+import httpx
+import pytest
+
+from src.repositorio import ErroBanco, RepositorioMemoria, RepositorioSupabase, criar_repositorio
+
+
+# =====================================================
+# RepositorioMemoria
+# =====================================================
+
+def test_memoria_inserir_obter_listar_atualizar_remover():
+    repo = RepositorioMemoria()
+    a = repo.inserir("casos", {"status": "triado"})
+    b = repo.inserir("casos", {"status": "concluido"})
+    assert (a["id"], b["id"]) == (1, 2)
+    assert repo.obter("casos", 1)["status"] == "triado"
+    assert [c["id"] for c in repo.listar("casos", status="concluido")] == [2]
+    assert repo.atualizar("casos", 1, {"status": "concluido"})["status"] == "concluido"
+    assert repo.remover("casos", 1) is True
+    assert repo.obter("casos", 1) is None
+
+
+def test_memoria_id_nao_repete_depois_de_remover():
+    repo = RepositorioMemoria()
+    repo.inserir("agendamentos", {})
+    repo.remover("agendamentos", 1)
+    assert repo.inserir("agendamentos", {})["id"] == 2
+
+
+def test_memoria_devolve_copias():
+    repo = RepositorioMemoria()
+    repo.inserir("casos", {"status": "triado"})
+    copia = repo.obter("casos", 1)
+    copia["status"] = "alterado fora"
+    assert repo.obter("casos", 1)["status"] == "triado"
+
+
+def test_memoria_operacoes_em_registro_inexistente():
+    repo = RepositorioMemoria()
+    assert repo.atualizar("casos", 9, {"a": 1}) is None
+    assert repo.remover("casos", 9) is False
+
+
+def test_memoria_configuracoes():
+    repo = RepositorioMemoria()
+    assert repo.obter_configuracao("lotacao_pa", {"x": 1}) == {"x": 1}
+    repo.salvar_configuracao("lotacao_pa", {"ocupados": 5, "capacidade": 10})
+    assert repo.obter_configuracao("lotacao_pa")["ocupados"] == 5
+
+
+# =====================================================
+# RepositorioSupabase (servidor falso com httpx.MockTransport)
+# =====================================================
+
+def criar_supabase(responder):
+    requisicoes = []
+
+    def manipulador(request):
+        requisicoes.append(request)
+        return responder(request)
+
+    cliente = httpx.Client(transport=httpx.MockTransport(manipulador))
+    return RepositorioSupabase("https://projeto.supabase.co/", "chave-secreta", cliente), requisicoes
+
+
+def test_supabase_inserir_envia_chave_e_json():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(201, json=[{"id": 1, "status": "triado"}]))
+    assert repo.inserir("casos", {"status": "triado"}) == {"id": 1, "status": "triado"}
+    req = reqs[0]
+    assert req.method == "POST"
+    assert str(req.url) == "https://projeto.supabase.co/rest/v1/casos"
+    assert req.headers["apikey"] == "chave-secreta"
+    assert req.headers["Authorization"] == "Bearer chave-secreta"
+    assert json.loads(req.content) == {"status": "triado"}
+
+
+def test_supabase_obter_e_listar_usam_filtros():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[{"id": 3}]))
+    assert repo.obter("casos", 3) == {"id": 3}
+    assert repo.listar("casos", status="triado") == [{"id": 3}]
+    assert reqs[0].url.params["id"] == "eq.3"
+    assert reqs[1].url.params["status"] == "eq.triado"
+    assert reqs[1].url.params["order"] == "id.asc"
+
+
+def test_supabase_registro_inexistente():
+    repo, _ = criar_supabase(lambda r: httpx.Response(200, json=[]))
+    assert repo.obter("casos", 9) is None
+    assert repo.atualizar("casos", 9, {"a": 1}) is None
+    assert repo.remover("casos", 9) is False
+
+
+def test_supabase_atualizar_e_remover():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[{"id": 1, "status": "x"}]))
+    assert repo.atualizar("casos", 1, {"status": "x"})["status"] == "x"
+    assert repo.remover("casos", 1) is True
+    assert [r.method for r in reqs] == ["PATCH", "DELETE"]
+
+
+def test_supabase_configuracoes():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[{"chave": "lotacao_pa", "valor": {"ocupados": 1}}]))
+    assert repo.obter_configuracao("lotacao_pa") == {"ocupados": 1}
+    repo.salvar_configuracao("lotacao_pa", {"ocupados": 2})
+    assert reqs[1].headers["Prefer"] == "resolution=merge-duplicates"
+
+
+def test_supabase_configuracao_ausente_usa_padrao():
+    repo, _ = criar_supabase(lambda r: httpx.Response(200, json=[]))
+    assert repo.obter_configuracao("lotacao_pa", "padrao") == "padrao"
+
+
+@pytest.mark.parametrize("codigo", [400, 401, 500])
+def test_supabase_erro_http_vira_erro_banco(codigo):
+    repo, _ = criar_supabase(lambda r: httpx.Response(codigo, json={"message": "erro"}))
+    with pytest.raises(ErroBanco, match=str(codigo)):
+        repo.listar("casos")
+    with pytest.raises(ErroBanco):
+        repo.salvar_configuracao("lotacao_pa", {})
+
+
+def test_supabase_sem_conexao_vira_erro_banco():
+    def cair(request):
+        raise httpx.ConnectError("sem rede")
+
+    repo, _ = criar_supabase(cair)
+    with pytest.raises(ErroBanco, match="Sem conexão"):
+        repo.obter("casos", 1)
+    with pytest.raises(ErroBanco):
+        repo.salvar_configuracao("lotacao_pa", {})
+
+
+# =====================================================
+# criar_repositorio
+# =====================================================
+
+def test_sem_supabase_usa_memoria():
+    assert isinstance(criar_repositorio(), RepositorioMemoria)
+
+
+def test_com_supabase_usa_supabase(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://projeto.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_KEY", "chave")
+    assert isinstance(criar_repositorio(), RepositorioSupabase)
+
+
+def test_producao_sem_supabase_nao_inicia(monkeypatch):
+    monkeypatch.setenv("AMBIENTE", "producao")
+    with pytest.raises(RuntimeError, match="Supabase é obrigatório"):
+        criar_repositorio()
