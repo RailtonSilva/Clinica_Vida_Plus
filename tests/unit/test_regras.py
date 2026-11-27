@@ -231,3 +231,52 @@ def test_multa_de_cancelamento(horas, esperado):
 def test_multa_entradas_invalidas_geram_erro(valor, horas, mensagem):
     with pytest.raises(ValueError, match=mensagem):
         calcular_multa_cancelamento(valor, horas)
+
+
+# =====================================================
+# Casos adicionados na versão 2 (testes aprimorados)
+# =====================================================
+
+@pytest.mark.parametrize(
+    "horario, esperado",
+    [
+        ("08:30", "08:30"),   # segundo horário do dia
+        ("17:00", "17:00"),   # penúltimo horário do dia
+        ("09:00", "09:00"),
+    ],
+)
+def test_horario_valores_proximos_aos_limites(horario, esperado):
+    assert validar_horario(horario) == esperado
+
+
+@pytest.mark.parametrize("horario_invalido", ["", ":", "24:00", "-1:30", " 10:30"])
+def test_horario_entradas_estranhas_geram_erro(horario_invalido):
+    with pytest.raises(ValueError):
+        validar_horario(horario_invalido)
+
+
+@pytest.mark.parametrize(
+    "especialidade, tem_convenio, idade, esperado",
+    [
+        ("dermatologia", True, 65, 80.0),   # 200 -> 100 (convênio) -> 80 (idoso)
+        ("pediatria", True, 5, 81.0),       # 180 -> 90 (convênio) -> 81 (criança)
+        ("clinico_geral", False, 30, 150.0),
+    ],
+)
+def test_convenio_e_desconto_por_idade_juntos(especialidade, tem_convenio, idade, esperado):
+    # Arrange
+    valor = calcular_valor_consulta(especialidade, tem_convenio)
+    # Act
+    resultado = aplicar_desconto_idade(valor, idade)
+    # Assert
+    assert resultado == esperado
+
+
+@pytest.mark.parametrize("horas", [0, 12, 24])
+def test_multa_de_consulta_gratuita_e_zero(horas):
+    assert calcular_multa_cancelamento(0, horas) == 0.0
+
+
+def test_multa_arredonda_para_duas_casas():
+    # 30% de 99.99 = 29.997 -> 30.0
+    assert calcular_multa_cancelamento(99.99, 13) == 30.0
