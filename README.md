@@ -2,12 +2,12 @@
 
 ![CI](https://github.com/RailtonSilva/Clinica_Vida_Plus/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
-![Testes](https://img.shields.io/badge/testes-423-brightgreen)
+![Testes](https://img.shields.io/badge/testes-476-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura-99%25-brightgreen)
 
 Sistema web para clínicas médicas: o paciente descreve o que está sentindo e uma **IA (Claude, da Anthropic) faz a pré-triagem**. Ela classifica a **categoria**, a **prioridade** (cores do Protocolo de Manchester) e o **motivo da consulta**, e manda o caso para a fila do **departamento** certo. A fila leva em conta a **superlotação do pronto atendimento**. Se a IA parar, nenhuma mensagem se perde: tudo fica guardado para a **triagem manual** do profissional.
 
-O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 423 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
+O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 476 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
 
 > ⚠️ **Aviso:** este sistema **organiza a fila**. Ele **não faz diagnóstico** e **não substitui o profissional de saúde**. A decisão final é sempre da equipe. Em emergência, o paciente é orientado a ligar **192 (SAMU)**.
 
@@ -52,6 +52,12 @@ O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: 
 - Liberar, mudar o papel e revogar o acesso de usuários (a revogação vale na hora, mesmo com a pessoa logada).
 - Informar a **lotação do pronto atendimento**. Com 90% ou mais, casos verdes e azuis vão para agendamento e liberam o PA.
 - **Reprocessar com a IA** os casos pendentes quando ela voltar a funcionar.
+
+**Modo demonstração (sem custo)**
+- Sem chave de IA, a triagem é feita por um **classificador por regras** (palavras-chave), sem gastar nada. A tela do caso mostra "Classificador por regras (modo demonstração)".
+- **Conta de demonstração** (`DEMO_EMAIL`/`DEMO_SENHA`): um profissional que vê a fila de **todos** os departamentos, mas não tem nenhum poder de administrador.
+- **Faixa de aviso** no topo do site (`MODO_DEMO=1`): "Projeto de demonstração: não envie dados reais".
+- **10 casos fictícios** carregados automaticamente, cobrindo as 5 cores e os 5 departamentos, para o painel não aparecer vazio.
 
 **Agendamentos (versão 1 do projeto)**
 - Cálculo do valor da consulta por especialidade, convênio, desconto por idade e multa de cancelamento (API JSON).
@@ -126,6 +132,8 @@ clinica/
 │   ├── regras.py               # regras de agendamento (v1)
 │   ├── triagem.py              # Manchester, sinais de alarme, lotação, fila
 │   ├── ia.py                   # triagem com o Claude
+│   ├── classificador_regras.py # modo demonstração: triagem por palavras-chave
+│   ├── dados_demo.py           # 10 casos fictícios da demonstração
 │   ├── seguranca.py            # criptografia, senhas e sessão
 │   ├── repositorio.py          # memória e Supabase
 │   ├── notificacoes.py         # Resend
@@ -134,8 +142,8 @@ clinica/
 ├── templates/                  # páginas HTML
 ├── static/style.css            # visual
 ├── tests/
-│   ├── unit/                   # 277 testes
-│   ├── integration/            # 85 testes
+│   ├── unit/                   # 313 testes
+│   ├── integration/            # 102 testes
 │   └── simulacao/              # 50 pacientes simulados
 ├── sql/schema.sql              # tabelas e RLS do Supabase
 ├── scripts/gerar_chaves.py     # gera as chaves secretas
@@ -208,15 +216,15 @@ uvicorn src.app:app --reload --env-file .env
 
 Abra http://127.0.0.1:8000. A área da equipe fica em `/login`.
 
-Sem `SUPABASE_URL`, o sistema usa um banco **em memória**, que é apagado quando você reinicia. Sem `ANTHROPIC_API_KEY`, todas as mensagens ficam em **triagem manual**. É uma boa forma de ver o modo "IA fora do ar" funcionando.
+Sem `SUPABASE_URL`, o sistema usa um banco **em memória**, que é apagado quando você reinicia. Sem `ANTHROPIC_API_KEY`, o sistema entra no **modo demonstração**: a triagem é feita pelo classificador por regras, sem custo. Com `MODO_DEMO=1` no `.env`, aparecem a faixa de aviso e os 10 casos fictícios.
 
 ---
 
 ## Testes e estratégia de QA
 
 ```bash
-pytest tests/unit -v                     # 277 testes unitários
-pytest tests/integration -v              # 85 testes de integração/API
+pytest tests/unit -v                     # 313 testes unitários
+pytest tests/integration -v              # 102 testes de integração/API
 pytest tests/simulacao -v -s             # simulação de 50 pacientes
 pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (99%)
 ```
@@ -225,8 +233,8 @@ pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (99%)
 
 | Suíte | Quantidade | O que cobre |
 |---|---|---|
-| Unitários | 277 | Regras, triagem, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços |
-| Integração / API | 85 | Todas as rotas com `TestClient`: sucesso (200/201/303) e erro (400/401/403/404/422/503) |
+| Unitários | 313 | Regras, triagem, classificador por regras, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços, dados de demonstração |
+| Integração / API | 102 | Todas as rotas com `TestClient`: sucesso (200/201/303) e erro (400/401/403/404/422/503) |
 | Simulação | 61 (+1 com IA real) | 50 pacientes, IA instável, IA fora do ar, superlotação |
 
 ### Técnicas aplicadas
@@ -301,7 +309,11 @@ Resumo (os detalhes estão em [`docs/SEGURANCA.md`](docs/SEGURANCA.md)):
 
 ## Deploy em produção
 
-Passo a passo completo em [`docs/DEPLOY.md`](docs/DEPLOY.md). Resumo:
+Passo a passo completo em [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+**Versão gratuita (demonstração):** Vercel + Supabase, sem IA paga, sem domínio e sem e-mail. É a que está no ar para portfólio. Veja a seção "Deploy gratuito" do `DEPLOY.md`.
+
+**Versão completa (produção):**
 
 1. **Supabase:** criar o projeto e rodar `sql/schema.sql`.
 2. **Chaves:** `python scripts/gerar_chaves.py`.
@@ -356,6 +368,8 @@ Ser transparente sobre as limitações também faz parte de QA:
 - **A IA pode errar em casos sem sinal de alarme.** Por exemplo, ela pode classificar como azul um caso que era amarelo. A simulação mostra isso de forma explícita (`test_erros_da_ia_sem_sinal_de_alarme_sao_registrados`). A rede de segurança só cobre os casos graves. A mitigação é o profissional revisar e corrigir a classificação no painel.
 - **Os sinais de alarme são palavras-chave.** Eles não entendem negação ("*não* tenho dor no peito" sobe a prioridade, o que erra para o lado seguro), nem gírias ou erros de digitação graves.
 - Os resultados com a IA real **variam de uma execução para outra** e custam créditos, por isso esse teste é opcional.
+- **O classificador por regras (modo demonstração) é bem mais simples que uma IA.** Ele acerta as 50 mensagens da simulação, mas as regras foram escritas olhando essas mesmas mensagens, então com mensagens novas o acerto tende a ser menor. Ele não entende negação nem sinônimos ("o guri está com tosse" vai para Clínica Geral, e não para Pediatria). Essas limitações estão registradas em testes (`test_limitacao_...`).
+- **A conta de demonstração pode alterar os casos fictícios** (triagem e status), porque é um profissional. Os dados fictícios só são recarregados quando não existe nenhum caso no banco.
 
 **Técnicas**
 - Se o **Supabase cair**, o paciente recebe erro 503 com a orientação do 192, e a mensagem **não fica guardada** (não existe fila offline).

@@ -32,11 +32,12 @@ por pessoas ou por IA. Leia antes de mexer no código.
 |---|---|---|
 | Rotas | `src/app.py` | HTTP, login, permissões, cabeçalhos. Sem regra de negócio |
 | Serviços | `src/servicos.py` | Orquestra regras, IA, criptografia e banco |
-| Negócio | `src/regras.py`, `src/triagem.py` | Funções puras, sem acesso a banco ou rede |
+| Negócio | `src/regras.py`, `src/triagem.py`, `src/classificador_regras.py` | Funções puras, sem acesso a banco ou rede |
 | IA | `src/ia.py` | Prompt, leitura da resposta e tratamento de falhas |
 | Banco | `src/repositorio.py` | Memória (testes) e Supabase. Recebe dados já criptografados |
 | Segurança | `src/seguranca.py` | Criptografia, senhas e sessão |
 | Integrações | `src/notificacoes.py`, `src/monitoramento.py`, `src/config.py` | Resend, Sentry e variáveis de ambiente |
+| Demonstração | `src/dados_demo.py` | Os 10 casos fictícios do modo demonstração |
 | Interface | `templates/`, `static/` | HTML (Jinja2) e CSS. Sem JavaScript inline (bloqueado pela CSP) |
 | Testes | `tests/unit/`, `tests/integration/`, `tests/simulacao/` | Unitários, API e simulação de 50 pacientes |
 

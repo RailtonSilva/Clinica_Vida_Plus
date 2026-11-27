@@ -1,4 +1,38 @@
-# Deploy em produção
+# Deploy
+
+Há dois caminhos:
+
+- **Deploy gratuito (demonstração para portfólio):** Vercel + Supabase, sem IA paga, sem domínio e sem e-mail. Seção logo abaixo.
+- **Deploy completo (produção):** com IA, domínio, e-mail e monitoramento. Seções 1 a 7.
+
+## Deploy gratuito (demonstração)
+
+Custo zero. O site fica em `https://<seu-projeto>.vercel.app`.
+
+1. **Supabase:** faça a seção 1 abaixo, inteira. O plano Free basta.
+2. **Chaves:** rode `python scripts/gerar_chaves.py` e guarde as 3 no cofre de senhas.
+3. **Vercel:** faça a seção 3 abaixo, mas cadastre **só** estas variáveis:
+
+| Variável | Valor |
+|---|---|
+| `AMBIENTE` | `producao` |
+| `CHAVE_CRIPTOGRAFIA`, `CHAVE_INDICE`, `SEGREDO_SESSAO` | as do passo 2 |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` | as do passo 1 |
+| `ADMIN_NOME`, `ADMIN_EMAIL`, `ADMIN_SENHA` | a sua conta de administrador (senha forte e **secreta**) |
+| `MODO_DEMO` | `1` |
+| `DEMO_EMAIL` | por exemplo, `demo@clinicavida.com` (não precisa ser um e-mail real) |
+| `DEMO_SENHA` | por exemplo, `Demo@Clinica2026` (será divulgada no post) |
+
+   **Não** cadastre `ANTHROPIC_API_KEY`, `RESEND_API_KEY` nem `SENTRY_DSN`. Sem a chave de IA, o sistema usa o classificador por regras.
+
+4. **Teste:** abra `/health`, entre com a conta de demonstração e confira se os 10 casos aparecem no painel.
+5. **Divulgue** só o e-mail e a senha da conta de **demonstração**. Nunca os do administrador.
+
+**Atenção:** projetos gratuitos do Supabase podem ser pausados depois de um período sem uso. Antes de uma entrevista ou de divulgar o link, entre no painel do Supabase e confira se o projeto está ativo.
+
+---
+
+## Deploy completo (produção)
 
 Ordem recomendada: **Supabase → chaves → Vercel → Cloudflare → Resend → Sentry → Anthropic**.
 
