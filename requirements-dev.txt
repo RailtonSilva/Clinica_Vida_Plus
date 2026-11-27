@@ -1,0 +1,5 @@
+# Dependências de desenvolvimento e testes (não vão para a Vercel)
+-r requirements.txt
+pytest>=8
+pytest-cov>=5
+uvicorn>=0.30
