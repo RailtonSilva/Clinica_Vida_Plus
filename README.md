@@ -2,12 +2,12 @@
 
 ![CI](https://github.com/RailtonSilva/Clinica_Vida_Plus/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
-![Testes](https://img.shields.io/badge/testes-421-brightgreen)
+![Testes](https://img.shields.io/badge/testes-423-brightgreen)
 ![Cobertura](https://img.shields.io/badge/cobertura-99%25-brightgreen)
 
 Sistema web para clínicas médicas: o paciente descreve o que está sentindo e uma **IA (Claude, da Anthropic) faz a pré-triagem**. Ela classifica a **categoria**, a **prioridade** (cores do Protocolo de Manchester) e o **motivo da consulta**, e manda o caso para a fila do **departamento** certo. A fila leva em conta a **superlotação do pronto atendimento**. Se a IA parar, nenhuma mensagem se perde: tudo fica guardado para a **triagem manual** do profissional.
 
-O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 421 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
+O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 423 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
 
 > ⚠️ **Aviso:** este sistema **organiza a fila**. Ele **não faz diagnóstico** e **não substitui o profissional de saúde**. A decisão final é sempre da equipe. Em emergência, o paciente é orientado a ligar **192 (SAMU)**.
 
@@ -134,7 +134,7 @@ clinica/
 ├── templates/                  # páginas HTML
 ├── static/style.css            # visual
 ├── tests/
-│   ├── unit/                   # 275 testes
+│   ├── unit/                   # 277 testes
 │   ├── integration/            # 85 testes
 │   └── simulacao/              # 50 pacientes simulados
 ├── sql/schema.sql              # tabelas e RLS do Supabase
@@ -215,7 +215,7 @@ Sem `SUPABASE_URL`, o sistema usa um banco **em memória**, que é apagado quand
 ## Testes e estratégia de QA
 
 ```bash
-pytest tests/unit -v                     # 275 testes unitários
+pytest tests/unit -v                     # 277 testes unitários
 pytest tests/integration -v              # 85 testes de integração/API
 pytest tests/simulacao -v -s             # simulação de 50 pacientes
 pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (99%)
@@ -225,7 +225,7 @@ pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (99%)
 
 | Suíte | Quantidade | O que cobre |
 |---|---|---|
-| Unitários | 275 | Regras, triagem, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços |
+| Unitários | 277 | Regras, triagem, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços |
 | Integração / API | 85 | Todas as rotas com `TestClient`: sucesso (200/201/303) e erro (400/401/403/404/422/503) |
 | Simulação | 61 (+1 com IA real) | 50 pacientes, IA instável, IA fora do ar, superlotação |
 
@@ -294,7 +294,7 @@ Resumo (os detalhes estão em [`docs/SEGURANCA.md`](docs/SEGURANCA.md)):
 | Acesso | Aprovação do ADM, papéis (admin/profissional), isolamento por departamento, revogação imediata |
 | Força bruta | Bloqueio de 15 min após 5 senhas erradas |
 | Navegador | CSP, `X-Frame-Options: DENY`, `nosniff`, `no-referrer`, `no-store` |
-| Banco | RLS ligado sem políticas: só o servidor (chave `service_role`) acessa |
+| Banco | RLS ligado sem políticas: só o servidor (Secret key `sb_secret_...`) acessa |
 | Privacidade | A IA recebe só a mensagem; e-mail e Sentry sem dados de saúde |
 
 ---
@@ -325,6 +325,7 @@ Problemas reais que enfrentei durante o desenvolvimento, e o que aprendi com cad
 | 5 | `NameError: name 'calcular_frete' is not defined` | Faltava a função no `import` do arquivo de teste | Adicionei a função na linha `from src.desconto import ...` |
 | 6 | `SyntaxError: invalid syntax` na pipeline | Ao colar o código, duas linhas ficaram grudadas numa só | Separei as linhas e passei a rodar os testes localmente antes de cada push |
 | 7 | Teste de regressão (proposital) | Troquei `>=` por `>` na regra do idoso para ver a CI barrar | A pipeline ficou vermelha no `unit-tests` e o `integration-tests` foi pulado. Corrigi e ficou verde de novo (commits `Quebra do limite da idade` e `Corrigindo a quebra do limite da idade`) |
+| 8 | A conexão com o Supabase falharia em projetos novos | O Supabase trocou a chave `service_role` (um JWT) pela Secret key `sb_secret_...`, que não pode ir no cabeçalho `Authorization` | Escrevi um teste que reproduzia o problema, passei a enviar o `Authorization` só para a chave antiga e atualizei a documentação |
 
 > Cada novo bug que eu corrigir entra nesta tabela.
 

@@ -6,9 +6,9 @@ Ordem recomendada: **Supabase → chaves → Vercel → Cloudflare → Resend �
 
 1. Crie um projeto em [supabase.com](https://supabase.com). Escolha a região **South America (São Paulo)**.
 2. Vá em **SQL Editor → New query**, cole o conteúdo de `sql/schema.sql` e clique em **Run**.
-3. Em **Project Settings → API**, copie:
+3. Em **Project Settings → API Keys**, copie:
    - **Project URL** → `SUPABASE_URL`
-   - **service_role key** → `SUPABASE_SERVICE_KEY` (⚠️ é secreta: só vai na Vercel, nunca no front-end nem no GitHub)
+   - **Secret key** (`sb_secret_...`) → `SUPABASE_SERVICE_KEY` (⚠️ é secreta: só vai na Vercel, nunca no front-end nem no GitHub). Em projetos antigos, a chave legada `service_role` também funciona.
 
 ## 2. Chaves secretas
 

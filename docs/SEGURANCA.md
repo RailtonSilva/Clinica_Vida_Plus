@@ -81,7 +81,7 @@ O índice permite achar o usuário no login sem revelar o e-mail, e sem a chave 
 ## 7. Banco (Supabase)
 
 - **Row Level Security ligado em todas as tabelas, sem políticas**: as chaves públicas (`anon`) não leem nada.
-- Só o servidor usa a chave `service_role`, guardada na Vercel e nunca enviada ao navegador.
+- Só o servidor usa a Secret key (`sb_secret_...`, que substitui a antiga `service_role`), guardada na Vercel e nunca enviada ao navegador.
 
 ## 8. Privacidade nas integrações
 

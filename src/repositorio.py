@@ -76,7 +76,7 @@ class ErroBanco(Exception):
 class RepositorioSupabase:
     """Acesso ao Supabase pela API REST (PostgREST).
 
-    Usa a chave service_role, que só pode existir no servidor (Vercel),
+    Usa a Secret key (sb_secret_...) ou a antiga service_role, que só podem existir no servidor (Vercel),
     nunca no navegador. As tabelas têm RLS ligado (veja sql/schema.sql).
     """
 
@@ -85,10 +85,13 @@ class RepositorioSupabase:
         self.http = cliente_http or httpx.Client(timeout=10.0)
         self.cabecalhos = {
             "apikey": chave,
-            "Authorization": f"Bearer {chave}",
             "Content-Type": "application/json",
             "Prefer": "return=representation",
         }
+        # Só a chave antiga (service_role, um JWT que começa com "eyJ") vai no
+        # Authorization. A chave nova (sb_secret_...) não é JWT e vai só no apikey.
+        if chave.startswith("eyJ"):
+            self.cabecalhos["Authorization"] = f"Bearer {chave}"
 
     def _requisicao(self, metodo: str, caminho: str, **kwargs) -> list:
         try:

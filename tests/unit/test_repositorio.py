@@ -56,7 +56,11 @@ def test_memoria_configuracoes():
 # RepositorioSupabase (servidor falso com httpx.MockTransport)
 # =====================================================
 
-def criar_supabase(responder):
+CHAVE_NOVA = "sb_secret_abc123_teste"                       # formato atual do Supabase
+CHAVE_LEGADA = "eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIn0.assinatura"  # JWT antigo
+
+
+def criar_supabase(responder, chave=CHAVE_NOVA):
     requisicoes = []
 
     def manipulador(request):
@@ -64,7 +68,7 @@ def criar_supabase(responder):
         return responder(request)
 
     cliente = httpx.Client(transport=httpx.MockTransport(manipulador))
-    return RepositorioSupabase("https://projeto.supabase.co/", "chave-secreta", cliente), requisicoes
+    return RepositorioSupabase("https://projeto.supabase.co/", chave, cliente), requisicoes
 
 
 def test_supabase_inserir_envia_chave_e_json():
@@ -73,9 +77,25 @@ def test_supabase_inserir_envia_chave_e_json():
     req = reqs[0]
     assert req.method == "POST"
     assert str(req.url) == "https://projeto.supabase.co/rest/v1/casos"
-    assert req.headers["apikey"] == "chave-secreta"
-    assert req.headers["Authorization"] == "Bearer chave-secreta"
+    assert req.headers["apikey"] == CHAVE_NOVA
     assert json.loads(req.content) == {"status": "triado"}
+
+
+def test_supabase_chave_nova_nao_vai_no_authorization():
+    # As chaves sb_secret_ não são JWT: o Supabase recusa se forem no Authorization
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[]))
+    repo.listar("casos")
+    repo.salvar_configuracao("lotacao_pa", {})
+    for req in reqs:
+        assert req.headers["apikey"] == CHAVE_NOVA
+        assert "Authorization" not in req.headers
+
+
+def test_supabase_chave_legada_jwt_continua_no_authorization():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[]), chave=CHAVE_LEGADA)
+    repo.listar("casos")
+    assert reqs[0].headers["apikey"] == CHAVE_LEGADA
+    assert reqs[0].headers["Authorization"] == f"Bearer {CHAVE_LEGADA}"
 
 
 def test_supabase_obter_e_listar_usam_filtros():
