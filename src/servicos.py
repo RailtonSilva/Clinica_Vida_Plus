@@ -342,6 +342,32 @@ class Servicos:
         })
         return self._abrir_usuario(registro)
 
+    def garantir_demo(self, nome: str, email: str, senha: str) -> dict | None:
+        """Cria a conta de demonstração, se ainda não existir.
+
+        É um profissional SEM departamento: enxerga todos os departamentos
+        (para quem visita a demo ver a fila completa), mas não tem nenhum
+        poder de administrador. O cadastro e a aprovação normais sempre
+        exigem um departamento, então só esta conta fica assim.
+        """
+        validar_forca_senha(senha)
+        email = validar_email(email)
+        if self._buscar_por_email(email):
+            return None
+        registro = self.repo.inserir("usuarios", {
+            "nome_cifrado": self.cripto.criptografar(validar_nome_paciente(nome)),
+            "email_cifrado": self.cripto.criptografar(email),
+            "email_indice": indice_cego(email, self.chave_indice),
+            "senha_hash": gerar_hash_senha(senha),
+            "papel": "profissional",
+            "departamento": None,
+            "aprovado": True,
+            "ativo": True,
+            "tentativas_falhas": 0,
+            "bloqueado_ate": None,
+        })
+        return self._abrir_usuario(registro)
+
     def autenticar(self, email: str, senha: str) -> dict:
         erro_padrao = ErroAutenticacao("E-mail ou senha incorretos")
         try:

@@ -7,6 +7,9 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
+  {% if modo_demo() %}
+  <div class="faixa-demo" role="note">Projeto de demonstração: não envie dados reais</div>
+  {% endif %}
   <header class="topo">
     <a class="marca" href="/">Clínica <strong>Vida+</strong></a>
     <nav>

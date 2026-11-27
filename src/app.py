@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from src import config
 from src.classificador_regras import ClassificadorRegras
+from src.dados_demo import carregar_dados_demo
 from src.ia import TriagemIA
 from src.monitoramento import iniciar_sentry, registrar_erro
 from src.repositorio import ErroBanco, criar_repositorio
@@ -27,6 +28,7 @@ app = FastAPI(title="Clínica Médica & Agendamento")
 app.mount("/static", StaticFiles(directory=RAIZ / "static"), name="static")
 templates = Jinja2Templates(directory=RAIZ / "templates")
 templates.env.globals.update(
+    modo_demo=config.modo_demo,
     PRIORIDADES=PRIORIDADES,
     DEPARTAMENTOS=sorted(CATEGORIAS.values()),
     ORIGENS={
@@ -91,6 +93,13 @@ def obter_servicos() -> Servicos:
                 config.obter("ADMIN_NOME", "Administrador"),
                 config.obter("ADMIN_EMAIL"), config.obter("ADMIN_SENHA"),
             )
+        if config.obter("DEMO_EMAIL") and config.obter("DEMO_SENHA"):
+            estado.servicos.garantir_demo(
+                config.obter("DEMO_NOME", "Conta de Demonstração"),
+                config.obter("DEMO_EMAIL"), config.obter("DEMO_SENHA"),
+            )
+        if config.modo_demo():
+            carregar_dados_demo(estado.servicos)
     return estado.servicos
 
 
@@ -188,7 +197,9 @@ def pagina_admin(usuario: dict = Depends(pagina_usuario)) -> dict:
 
 
 def pode_ver_caso(usuario: dict, caso: dict) -> bool:
-    return usuario["papel"] == "admin" or caso["departamento"] in (usuario["departamento"], None)
+    if usuario["papel"] == "admin" or usuario["departamento"] is None:  # admin ou conta de demonstração
+        return True
+    return caso["departamento"] in (usuario["departamento"], None)
 
 
 def erro_400(funcao, *args, **kwargs):

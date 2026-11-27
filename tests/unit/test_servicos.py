@@ -368,3 +368,27 @@ def test_espera_e_calculada_por_departamento_e_avisa_atraso():
     assert terceiro["espera_estimada_min"] == 30
     assert terceiro["acima_do_tempo_alvo"] is True
     assert fila[0]["acima_do_tempo_alvo"] is False
+
+
+# =====================================================
+# Conta de demonstração
+# =====================================================
+
+def test_conta_demo_e_profissional_liberado_sem_departamento():
+    servicos = criar_servicos()
+    demo = servicos.garantir_demo("Recrutador Demo", "demo@clinica.com", SENHA_FORTE)
+    assert (demo["papel"], demo["departamento"], demo["aprovado"]) == ("profissional", None, True)
+    assert servicos.autenticar("demo@clinica.com", SENHA_FORTE)["id"] == demo["id"]
+
+
+def test_conta_demo_nao_e_duplicada():
+    servicos = criar_servicos()
+    servicos.garantir_demo("Recrutador Demo", "demo@clinica.com", SENHA_FORTE)
+    assert servicos.garantir_demo("Recrutador Demo", "demo@clinica.com", SENHA_FORTE) is None
+    assert len(servicos.listar_usuarios()) == 1
+
+
+@pytest.mark.parametrize("email, senha", [("demo-invalido", SENHA_FORTE), ("demo@clinica.com", "fraca")])
+def test_conta_demo_invalida(email, senha):
+    with pytest.raises(ValueError):
+        criar_servicos().garantir_demo("Recrutador Demo", email, senha)

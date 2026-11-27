@@ -14,6 +14,11 @@ def obter(nome: str, padrao: str = "") -> str:
     return os.environ.get(nome, padrao).strip()
 
 
+def modo_demo() -> bool:
+    """MODO_DEMO=1 mostra a faixa de aviso e carrega os dados fictícios."""
+    return obter("MODO_DEMO") == "1"
+
+
 def em_producao() -> bool:
     return obter("AMBIENTE", "desenvolvimento") == "producao"
 
