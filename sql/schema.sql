@@ -70,3 +70,10 @@ alter table agendamentos  enable row level security;
 alter table configuracoes enable row level security;
 
 revoke all on usuarios, casos, agendamentos, configuracoes from anon, authenticated;
+
+-- Permissão para o servidor (papel service_role, usado pela Secret key sb_secret_...).
+-- Projetos novos do Supabase podem não dar essa permissão automaticamente:
+-- sem estas linhas, o servidor recebe "permission denied for table usuarios".
+grant usage on schema public to service_role;
+grant select, insert, update, delete on usuarios, casos, agendamentos, configuracoes to service_role;
+grant usage, select on all sequences in schema public to service_role;
