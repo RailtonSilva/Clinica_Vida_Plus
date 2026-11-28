@@ -166,3 +166,16 @@ def test_banco_fora_do_ar_retorna_503(cliente, servicos, monkeypatch):
     resposta = cliente.post("/api/mensagens", json=MENSAGEM)
     assert resposta.status_code == 503
     assert "192" in resposta.json()["detail"]
+
+
+def test_erro_do_banco_aparece_no_log_com_o_codigo(cliente, servicos, monkeypatch, caplog):
+    from src.repositorio import ErroBanco
+
+    def falhar(*args, **kwargs):
+        raise ErroBanco("Erro do banco: HTTP 403 (permission denied for table casos)")
+
+    monkeypatch.setattr(servicos.repo, "inserir", falhar)
+    with caplog.at_level("ERROR"):
+        cliente.post("/api/mensagens", json=MENSAGEM)
+    assert "HTTP 403" in caplog.text and "permission denied" in caplog.text
+    assert MENSAGEM["nome"] not in caplog.text and MENSAGEM["mensagem"] not in caplog.text

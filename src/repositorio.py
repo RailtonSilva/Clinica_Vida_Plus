@@ -73,6 +73,42 @@ class ErroBanco(Exception):
     """Falha ao falar com o Supabase."""
 
 
+def normalizar_url_supabase(url: str) -> str:
+    """Aceita a Project URL com ou sem /rest/v1 e recusa o endereço do painel.
+
+    Bugs reais de deploy: usar o endereço do painel (supabase.com/dashboard/...)
+    ou a URL terminada em /rest/v1, que ficava duplicada (/rest/v1/rest/v1).
+    """
+    url = (url or "").strip().rstrip("/")
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("SUPABASE_URL inválida: use a Project URL, no formato https://xxxx.supabase.co")
+    if "/dashboard" in url or "supabase.com/" in url:
+        raise ValueError(
+            "SUPABASE_URL inválida: esse é o endereço do painel. "
+            "Use a Project URL, no formato https://xxxx.supabase.co"
+        )
+    if url.endswith("/rest/v1"):
+        url = url[: -len("/rest/v1")]
+    return url
+
+
+def _verificar_resposta(resposta) -> list:
+    """Erros HTTP e respostas que não são JSON viram ErroBanco, com o motivo."""
+    if resposta.status_code >= 400:
+        motivo = ""
+        try:
+            motivo = str(resposta.json().get("message", ""))[:200]
+        except (ValueError, AttributeError):
+            pass
+        raise ErroBanco(f"Erro do banco: HTTP {resposta.status_code}" + (f" ({motivo})" if motivo else ""))
+    if not resposta.content:
+        return []
+    try:
+        return resposta.json()
+    except ValueError:
+        raise ErroBanco("Resposta do banco não é JSON: confira a SUPABASE_URL (https://xxxx.supabase.co)")
+
+
 class RepositorioSupabase:
     """Acesso ao Supabase pela API REST (PostgREST).
 
@@ -81,7 +117,7 @@ class RepositorioSupabase:
     """
 
     def __init__(self, url: str, chave: str, cliente_http: httpx.Client | None = None):
-        self.base = url.rstrip("/") + "/rest/v1"
+        self.base = normalizar_url_supabase(url) + "/rest/v1"
         self.http = cliente_http or httpx.Client(timeout=10.0)
         self.cabecalhos = {
             "apikey": chave,
@@ -100,9 +136,7 @@ class RepositorioSupabase:
             )
         except httpx.HTTPError as erro:
             raise ErroBanco(f"Sem conexão com o banco: {type(erro).__name__}") from erro
-        if resposta.status_code >= 400:
-            raise ErroBanco(f"Erro do banco: HTTP {resposta.status_code}")
-        return resposta.json() if resposta.content else []
+        return _verificar_resposta(resposta)
 
     def inserir(self, tabela: str, registro: dict) -> dict:
         return self._requisicao("POST", tabela, json=registro)[0]
@@ -139,8 +173,7 @@ class RepositorioSupabase:
             )
         except httpx.HTTPError as erro:
             raise ErroBanco("Sem conexão com o banco") from erro
-        if resposta.status_code >= 400:
-            raise ErroBanco(f"Erro do banco: HTTP {resposta.status_code}")
+        _verificar_resposta(resposta)
 
 
 def criar_repositorio():

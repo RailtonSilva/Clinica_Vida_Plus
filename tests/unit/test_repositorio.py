@@ -171,3 +171,62 @@ def test_producao_sem_supabase_nao_inicia(monkeypatch):
     monkeypatch.setenv("AMBIENTE", "producao")
     with pytest.raises(RuntimeError, match="Supabase é obrigatório"):
         criar_repositorio()
+
+
+# =====================================================
+# Endereço do Supabase (bugs reais de deploy)
+# =====================================================
+
+from src.repositorio import normalizar_url_supabase  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://abc123.supabase.co",
+        "https://abc123.supabase.co/",
+        "https://abc123.supabase.co/rest/v1",       # copiado da página Data API
+        "https://abc123.supabase.co/rest/v1/",
+        "  https://abc123.supabase.co  ",
+    ],
+)
+def test_url_do_supabase_e_normalizada(url):
+    assert normalizar_url_supabase(url) == "https://abc123.supabase.co"
+
+
+def test_url_normalizada_nao_duplica_rest_v1():
+    repo, reqs = criar_supabase(lambda r: httpx.Response(200, json=[]))
+    repo = RepositorioSupabase("https://abc123.supabase.co/rest/v1", CHAVE_NOVA, repo.http)
+    repo.listar("usuarios")
+    assert str(reqs[0].url).startswith("https://abc123.supabase.co/rest/v1/usuarios?")
+
+
+@pytest.mark.parametrize(
+    "url, motivo",
+    [
+        ("https://supabase.com/dashboard/project/abc123", "painel"),   # endereço do painel
+        ("abc123.supabase.co", "https://"),                            # sem protocolo
+        ("", "https://"),
+    ],
+)
+def test_url_invalida_tem_mensagem_clara(url, motivo):
+    with pytest.raises(ValueError, match=motivo):
+        normalizar_url_supabase(url)
+
+
+# =====================================================
+# Mensagens de erro do banco
+# =====================================================
+
+def test_erro_do_banco_mostra_codigo_e_motivo():
+    resposta = {"code": "42501", "message": "permission denied for table usuarios"}
+    repo, _ = criar_supabase(lambda r: httpx.Response(403, json=resposta))
+    with pytest.raises(ErroBanco, match=r"HTTP 403 .*permission denied for table usuarios"):
+        repo.listar("usuarios")
+
+
+def test_resposta_que_nao_e_json_vira_erro_do_banco():
+    # Foi o que aconteceu com a URL do painel: 200 OK com uma página HTML
+    repo, _ = criar_supabase(lambda r: httpx.Response(200, text="<!DOCTYPE html><html>painel</html>"))
+    with pytest.raises(ErroBanco, match="não é JSON"):
+        repo.listar("usuarios")
