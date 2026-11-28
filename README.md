@@ -216,7 +216,7 @@ python scripts/gerar_chaves.py      # cole as 3 chaves no .env
 uvicorn src.app:app --reload --env-file .env
 ```
 
-Abra https://clinica-vida-plus-eight.vercel.app/. A área da equipe fica em `/login`.
+Abra http://127.0.0.1:8000. A área da equipe fica em `/login`.
 
 Sem `SUPABASE_URL`, o sistema usa um banco **em memória**, que é apagado quando você reinicia. Sem `ANTHROPIC_API_KEY`, o sistema entra no **modo demonstração**: a triagem é feita pelo classificador por regras, sem custo. Com `MODO_DEMO=1` no `.env`, aparecem a faixa de aviso e os 10 casos fictícios.
 
