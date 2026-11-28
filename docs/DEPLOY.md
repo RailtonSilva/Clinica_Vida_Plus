@@ -41,7 +41,7 @@ Ordem recomendada: **Supabase → chaves → Vercel → Cloudflare → Resend �
 1. Crie um projeto em [supabase.com](https://supabase.com). Escolha a região **South America (São Paulo)**.
 2. Vá em **SQL Editor → New query**, cole o conteúdo de `sql/schema.sql` e clique em **Run**.
 3. Em **Project Settings → API Keys**, copie:
-   - **Project URL** → `SUPABASE_URL`
+   - **Project URL** → `SUPABASE_URL`. Formato: `https://xxxx.supabase.co`. **Não** use o endereço do painel (`supabase.com/dashboard/...`). Se ela vier com `/rest/v1` no final, tudo bem: o sistema aceita das duas formas
    - **Secret key** (`sb_secret_...`) → `SUPABASE_SERVICE_KEY` (⚠️ é secreta: só vai na Vercel, nunca no front-end nem no GitHub). Em projetos antigos, a chave legada `service_role` também funciona.
 
 ## 2. Chaves secretas
@@ -119,3 +119,16 @@ Nas duas opções, ative **DNSSEC** em DNS → Settings.
 - [ ] O login do admin funciona e um cadastro novo aparece como "aguardando aprovação"
 - [ ] O e-mail de alerta chega num caso vermelho de teste
 - [ ] Um erro proposital aparece no Sentry sem dados pessoais
+
+## Problemas comuns no deploy (vistos de verdade)
+
+Nos **Logs** da Vercel, procure a linha `Banco indisponível em ...`. Ela mostra o código HTTP e o motivo.
+
+| O que aparece | Causa | Correção |
+|---|---|---|
+| `SUPABASE_URL inválida: esse é o endereço do painel` | Foi copiado o link do navegador | Use a Project URL (`https://xxxx.supabase.co`) e faça Redeploy |
+| `Resposta do banco não é JSON` | Endereço errado na `SUPABASE_URL` | Mesma correção acima |
+| `HTTP 401` ou `HTTP 403 (permission denied ...)` | Chave pública no lugar da Secret key, ou falta permissão | Confira se a `SUPABASE_SERVICE_KEY` começa com `sb_secret_` e rode o `sql/schema.sql` atualizado (ele já tem os `grant`) |
+| `HTTP 404` | As tabelas não existem | Rode o `sql/schema.sql` no SQL Editor |
+| `ADMIN_EMAIL/ADMIN_SENHA inválidos` | Senha fraca na Vercel | Use 10+ caracteres, com maiúscula, minúscula, número e símbolo, e faça Redeploy |
+| Paciente consegue enviar, mas o admin não entra | Senha diferente da `ADMIN_SENHA`, ou o admin ainda não foi criado | Confira em Table Editor → `usuarios`. Se estiver vazia, recarregue o site uma vez: a inicialização tenta de novo |

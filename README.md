@@ -2,12 +2,14 @@
 
 ![CI](https://github.com/RailtonSilva/Clinica_Vida_Plus/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/python-3.12-blue)
-![Testes](https://img.shields.io/badge/testes-476-brightgreen)
-![Cobertura](https://img.shields.io/badge/cobertura-99%25-brightgreen)
+![Testes](https://img.shields.io/badge/testes-503-brightgreen)
+![Cobertura](https://img.shields.io/badge/cobertura-98%25-brightgreen)
+
+🔗 **Demo:** https://clinica-vida-plus-eight.vercel.app (modo demonstração, com dados fictícios)
 
 Sistema web para clínicas médicas: o paciente descreve o que está sentindo e uma **IA (Claude, da Anthropic) faz a pré-triagem**. Ela classifica a **categoria**, a **prioridade** (cores do Protocolo de Manchester) e o **motivo da consulta**, e manda o caso para a fila do **departamento** certo. A fila leva em conta a **superlotação do pronto atendimento**. Se a IA parar, nenhuma mensagem se perde: tudo fica guardado para a **triagem manual** do profissional.
 
-O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 476 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
+O projeto foi feito **100% em Python** e com **foco em Qualidade de Software**: são 503 testes automatizados, incluindo uma simulação de 50 pacientes com falhas da IA de propósito, e uma pipeline de CI que barra qualquer regressão.
 
 > ⚠️ **Aviso:** este sistema **organiza a fila**. Ele **não faz diagnóstico** e **não substitui o profissional de saúde**. A decisão final é sempre da equipe. Em emergência, o paciente é orientado a ligar **192 (SAMU)**.
 
@@ -142,8 +144,8 @@ clinica/
 ├── templates/                  # páginas HTML
 ├── static/style.css            # visual
 ├── tests/
-│   ├── unit/                   # 313 testes
-│   ├── integration/            # 102 testes
+│   ├── unit/                   # 335 testes
+│   ├── integration/            # 107 testes
 │   └── simulacao/              # 50 pacientes simulados
 ├── sql/schema.sql              # tabelas e RLS do Supabase
 ├── scripts/gerar_chaves.py     # gera as chaves secretas
@@ -223,18 +225,18 @@ Sem `SUPABASE_URL`, o sistema usa um banco **em memória**, que é apagado quand
 ## Testes e estratégia de QA
 
 ```bash
-pytest tests/unit -v                     # 313 testes unitários
-pytest tests/integration -v              # 102 testes de integração/API
+pytest tests/unit -v                     # 335 testes unitários
+pytest tests/integration -v              # 107 testes de integração/API
 pytest tests/simulacao -v -s             # simulação de 50 pacientes
-pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (99%)
+pytest --cov=src --cov-report=html --cov-report=term-missing   # cobertura (98%)
 ```
 
 ### Pirâmide de testes
 
 | Suíte | Quantidade | O que cobre |
 |---|---|---|
-| Unitários | 313 | Regras, triagem, classificador por regras, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços, dados de demonstração |
-| Integração / API | 102 | Todas as rotas com `TestClient`: sucesso (200/201/303) e erro (400/401/403/404/422/503) |
+| Unitários | 335 | Regras, triagem, classificador por regras, criptografia, IA (falsa), banco (Supabase simulado), e-mail, serviços, dados de demonstração |
+| Integração / API | 107 | Todas as rotas com `TestClient`: sucesso (200/201/303) e erro (400/401/403/404/422/503) |
 | Simulação | 61 (+1 com IA real) | 50 pacientes, IA instável, IA fora do ar, superlotação |
 
 ### Técnicas aplicadas
@@ -338,6 +340,10 @@ Problemas reais que enfrentei durante o desenvolvimento, e o que aprendi com cad
 | 6 | `SyntaxError: invalid syntax` na pipeline | Ao colar o código, duas linhas ficaram grudadas numa só | Separei as linhas e passei a rodar os testes localmente antes de cada push |
 | 7 | Teste de regressão (proposital) | Troquei `>=` por `>` na regra do idoso para ver a CI barrar | A pipeline ficou vermelha no `unit-tests` e o `integration-tests` foi pulado. Corrigi e ficou verde de novo (commits `Quebra do limite da idade` e `Corrigindo a quebra do limite da idade`) |
 | 8 | A conexão com o Supabase falharia em projetos novos | O Supabase trocou a chave `service_role` (um JWT) pela Secret key `sb_secret_...`, que não pode ir no cabeçalho `Authorization` | Escrevi um teste que reproduzia o problema, passei a enviar o `Authorization` só para a chave antiga e atualizei a documentação |
+| 9 | `Internal Server Error` no primeiro deploy (`json/decoder.py ... raw_decode`) | A `SUPABASE_URL` estava com o endereço do **painel** (`supabase.com/dashboard/...`), que responde uma página HTML em vez de JSON | Usei a Project URL. No código, o sistema passou a recusar o endereço do painel com uma mensagem clara e a tratar resposta que não é JSON como erro do banco (503) |
+| 10 | `404` em `/rest/v1/rest/v1/usuarios` | A `SUPABASE_URL` terminava em `/rest/v1`, e o sistema acrescenta `/rest/v1` sozinho | Corrigi a variável. No código, a URL passou a ser aceita com ou sem `/rest/v1` |
+| 11 | `403 permission denied for table usuarios` | O projeto novo do Supabase não deu permissão automática ao papel `service_role` nas tabelas | Rodei os `grant` no SQL Editor e os acrescentei ao `sql/schema.sql`, com um teste que confere o arquivo |
+| 12 | O admin não conseguia entrar, mesmo com o banco funcionando | O admin é criado na 1ª requisição. Ela falhou (erro 11), e o servidor guardou a inicialização como pronta, sem tentar de novo | O sistema só marca a inicialização como pronta depois de criar o admin, a conta demo e os dados. Se falhar, a próxima requisição tenta de novo. Teste com um "banco instável" que falha e depois volta |
 
 > Cada novo bug que eu corrigir entra nesta tabela.
 
