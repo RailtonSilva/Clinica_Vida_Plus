@@ -77,29 +77,48 @@ def _chave_ou_temporaria(valor: str, nome: str) -> str:
     return gerar_chave()
 
 
+def _preparar_contas_e_dados(servicos: Servicos) -> None:
+    """Cria o admin, a conta demo e os dados fictícios (se configurados)."""
+    if config.obter("ADMIN_EMAIL") and config.obter("ADMIN_SENHA"):
+        try:
+            servicos.garantir_admin(
+                config.obter("ADMIN_NOME", "Administrador"),
+                config.obter("ADMIN_EMAIL"), config.obter("ADMIN_SENHA"),
+            )
+        except ValueError as erro:
+            raise ValueError(f"ADMIN_EMAIL/ADMIN_SENHA inválidos: {erro}") from erro
+    if config.obter("DEMO_EMAIL") and config.obter("DEMO_SENHA"):
+        try:
+            servicos.garantir_demo(
+                config.obter("DEMO_NOME", "Conta de Demonstração"),
+                config.obter("DEMO_EMAIL"), config.obter("DEMO_SENHA"),
+            )
+        except ValueError as erro:
+            raise ValueError(f"DEMO_EMAIL/DEMO_SENHA inválidos: {erro}") from erro
+    if config.modo_demo():
+        carregar_dados_demo(servicos)
+
+
 def obter_servicos() -> Servicos:
+    """Monta o sistema na 1ª requisição.
+
+    Só guarda em `estado` DEPOIS que tudo deu certo. Se o banco falhar
+    (ex.: projeto pausado no Supabase), a próxima requisição tenta de novo,
+    em vez de seguir sem o admin e a conta demo.
+    """
     if estado.servicos is None:
         iniciar_sentry()
-        estado.segredo_sessao = _chave_ou_temporaria(config.segredo_sessao(), "SEGREDO_SESSAO")
-        estado.servicos = Servicos(
+        segredo = _chave_ou_temporaria(config.segredo_sessao(), "SEGREDO_SESSAO")
+        servicos = Servicos(
             criar_repositorio(),
             _chave_ou_temporaria(config.chave_criptografia(), "CHAVE_CRIPTOGRAFIA"),
             _chave_ou_temporaria(config.chave_indice(), "CHAVE_INDICE"),
             # Sem chave de IA: modo demonstração (classificador por regras, sem custo)
             ia=TriagemIA() if config.ia_configurada() else ClassificadorRegras(),
         )
-        if config.obter("ADMIN_EMAIL") and config.obter("ADMIN_SENHA"):
-            estado.servicos.garantir_admin(
-                config.obter("ADMIN_NOME", "Administrador"),
-                config.obter("ADMIN_EMAIL"), config.obter("ADMIN_SENHA"),
-            )
-        if config.obter("DEMO_EMAIL") and config.obter("DEMO_SENHA"):
-            estado.servicos.garantir_demo(
-                config.obter("DEMO_NOME", "Conta de Demonstração"),
-                config.obter("DEMO_EMAIL"), config.obter("DEMO_SENHA"),
-            )
-        if config.modo_demo():
-            carregar_dados_demo(estado.servicos)
+        _preparar_contas_e_dados(servicos)
+        estado.segredo_sessao = segredo
+        estado.servicos = servicos
     return estado.servicos
 
 
@@ -127,6 +146,7 @@ async def cabecalhos_seguranca(request: Request, call_next):
 
 @app.exception_handler(ErroBanco)
 async def erro_banco(request: Request, erro: ErroBanco):
+    log.error("Banco indisponível em %s: %s", request.url.path, erro)
     registrar_erro(erro, "banco")
     return JSONResponse(
         status_code=503,
